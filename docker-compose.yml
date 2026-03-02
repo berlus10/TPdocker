@@ -1,0 +1,61 @@
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: contacts-db
+    environment:
+      POSTGRES_DB: contactsdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - contacts-network
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: contacts-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: contactsdb
+      DB_USER: admin
+      DB_PASSWORD: secret
+      PORT: 3000
+    depends_on:
+      - db
+    networks:
+      - contacts-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: contacts-frontend
+    volumes:
+      - frontend-build:/usr/share/nginx/html
+    networks:
+      - contacts-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: contacts-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - frontend-build:/usr/share/nginx/html:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - contacts-network
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  frontend-build:
+
+networks:
+  contacts-network:
+    driver: bridge
